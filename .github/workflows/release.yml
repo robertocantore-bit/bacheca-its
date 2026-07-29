@@ -114,15 +114,24 @@ jobs:
     name: Pubblica sul branch gh-pages
     runs-on: ubuntu-latest
 
-    # TODO 9 - Questo job deve partire solo DOPO build e approvazione, e gli serve
-    #          il permesso di SCRIVERE sul repository per spingere su gh-pages.
-    #          Due blocchi da aggiungere qui: needs: e permissions:
+    # TODO 9 - FATTO: si parte solo dopo build (che produce l'artefatto e
+    #          l'etichetta di versione) e dopo approvazione (il gate umano).
+    #          Serve il permesso di scrittura per spingere su gh-pages.
+    needs: [build, approvazione]
+
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
 
-      # TODO 10 - Scarica l'artefatto "sito" nella cartella  sito .
-      #           NON rifare la build: e' esattamente il punto della prova.
+      # TODO 10 - FATTO: si PROMUOVE l'artefatto gia' collaudato, non se ne
+      #           costruisce un altro. Nessun npm ci / npm run build qui.
+      - name: Scarica l'artefatto gia' collaudato
+        uses: actions/download-artifact@v4
+        with:
+          name: sito
+          path: sito
 
       - name: Spingi il contenuto sul branch gh-pages
         run: |

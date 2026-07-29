@@ -15,10 +15,14 @@ on:
   push:
     branches: [main]
 
-  # TODO 6 - Aggiungi la partenza a mano (workflow_dispatch) con un input
-  #          chiamato  versione_da_ripubblicare : lo SHA corto di una build
-  #          gia' collaudata. Non obbligatorio, default stringa vuota.
-  #          Questo input e' il tuo pulsante di ROLLBACK.
+  # TODO 6 - FATTO: partenza a mano con l'input che fa da pulsante di ROLLBACK.
+  #          Lasciandolo vuoto si ripubblica semplicemente l'ultima versione.
+  workflow_dispatch:
+    inputs:
+      versione_da_ripubblicare:
+        description: 'SHA corto di una build gia collaudata (vuoto = ultima versione)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -41,15 +45,14 @@ jobs:
           # tutta la storia del repository: senza, non potresti tornare indietro
           fetch-depth: 0
 
-      # TODO 7 - Se l'operatore ha indicato una versione da ripubblicare, qui il
-      #          repository deve tornare a QUELLO commit prima di costruire.
-      #          Serve uno step che:
-      #            - parte solo quando il workflow e' stato lanciato a mano E
-      #              l'input del TODO 6 non e' vuoto (usa  if: )
-      #            - esegue  git checkout  sullo SHA indicato
-      #          ATTENZIONE: non provare a passare lo SHA come  ref:  del checkout
-      #          qui sopra: actions/checkout cerca quel valore fra i nomi di branch
-      #          e di tag, non lo trova, e il job muore.
+      # TODO 7 - FATTO: il git checkout si fa QUI, a valle di actions/checkout,
+      #          perche' actions/checkout cerca il ref fra branch e tag e uno
+      #          SHA nudo non lo troverebbe. Funziona grazie a fetch-depth: 0.
+      - name: Rollback - riporta il repository alla versione indicata
+        if: github.event_name == 'workflow_dispatch' && inputs.versione_da_ripubblicare != ''
+        run: |
+          git checkout "${{ inputs.versione_da_ripubblicare }}"
+          echo "ripubblico la versione $(git rev-parse --short=7 HEAD)"
 
       - uses: actions/setup-node@v4
         with:
@@ -99,9 +102,9 @@ jobs:
     needs: [build, collaudo]
     runs-on: ubuntu-latest
 
-    # TODO 8 - Aggancia questo job all'environment "produzione", quello che hai
-    #          creato da Settings con i Required reviewers. E' una riga sola ed e'
-    #          cio' che fa fermare il nastro in attesa di un umano.
+    # TODO 8 - FATTO: l'environment "produzione" ha i Required reviewers,
+    #          quindi il nastro si ferma qui e aspetta un'approvazione umana.
+    environment: produzione
 
     steps:
       - name: Registra chi ha approvato
@@ -114,15 +117,24 @@ jobs:
     name: Pubblica sul branch gh-pages
     runs-on: ubuntu-latest
 
-    # TODO 9 - Questo job deve partire solo DOPO build e approvazione, e gli serve
-    #          il permesso di SCRIVERE sul repository per spingere su gh-pages.
-    #          Due blocchi da aggiungere qui: needs: e permissions:
+    # TODO 9 - FATTO: si parte solo dopo build (che produce l'artefatto e
+    #          l'etichetta di versione) e dopo approvazione (il gate umano).
+    #          Serve il permesso di scrittura per spingere su gh-pages.
+    needs: [build, approvazione]
+
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
 
-      # TODO 10 - Scarica l'artefatto "sito" nella cartella  sito .
-      #           NON rifare la build: e' esattamente il punto della prova.
+      # TODO 10 - FATTO: si PROMUOVE l'artefatto gia' collaudato, non se ne
+      #           costruisce un altro. Nessun npm ci / npm run build qui.
+      - name: Scarica l'artefatto gia' collaudato
+        uses: actions/download-artifact@v4
+        with:
+          name: sito
+          path: sito
 
       - name: Spingi il contenuto sul branch gh-pages
         run: |

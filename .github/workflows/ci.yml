@@ -51,9 +51,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # TODO 2 - Aggiungi lo step che esegue lo script script/sniffa-segreti.sh
-      #          sulla cartella corrente. Lo script esce con 1 se trova un segreto:
-      #          tanto basta perche' il job diventi rosso.
+      # TODO 2 - FATTO: lo script esce con 1 se trova una credenziale,
+      #          e questo basta a far diventare rosso il job.
+      - name: Cerca credenziali finite nel repository
+        run: bash script/sniffa-segreti.sh .
 
   # -------------------------------------------------- GATE 3: applicazione
   applicazione:
